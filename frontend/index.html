@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Media AI - 智慧社群媒體助手</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- 載入畫面 -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>載入中...</p>
+        </div>
+    </div>
+
+    <!-- 主要容器 -->
+    <div id="app" class="app-container">
+        <!-- 頂部導航 -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-robot"></i>
+                    <h1>Social Media AI</h1>
+                </div>
+                <div class="header-actions">
+                    <button id="theme-toggle" class="btn-icon" title="切換主題">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                    <button id="settings-btn" class="btn-icon" title="設定">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <button id="clear-chat" class="btn-icon" title="清除對話">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要內容區域 -->
+        <main class="main-content">
+            <!-- 側邊欄 -->
+            <aside id="sidebar" class="sidebar">
+                <div class="sidebar-header">
+                    <h3>對話設定</h3>
+                    <button id="sidebar-toggle" class="btn-icon">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                </div>
+                
+                <div class="sidebar-content">
+                    <!-- 模型選擇 -->
+                    <div class="setting-group">
+                        <label for="model-select">AI 模型</label>
+                        <select id="model-select" class="form-select">
+                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                            <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash</option>
+                            <option value="gemini-2.0-flash-001">Gemini 2.0 Flash-001</option>
+                            <option value="gemini-2.0-flash-lite-001">Gemini 2.0 Flash-Lite-001</option>
+                        </select>
+                    </div>
+
+                    <!-- 語氣設定 -->
+                    <div class="setting-group">
+                        <label for="persona-input">語氣風格</label>
+                        <textarea 
+                            id="persona-input" 
+                            class="form-textarea" 
+                            rows="4" 
+                            placeholder="請描述您希望 AI 的語氣、風格或角色設定..."
+                        ></textarea>
+                    </div>
+
+                    <!-- 預設語氣模板 -->
+                    <div class="setting-group">
+                        <label>快速語氣模板</label>
+                        <div class="persona-templates">
+                            <button class="template-btn" data-persona="你是一位專業的社群媒體行銷專家，請用友善且專業的語氣回答問題。">
+                                <i class="fas fa-briefcase"></i>
+                                專業行銷
+                            </button>
+                            <button class="template-btn" data-persona="你是一位創意十足的內容創作者，請用活潑有趣的語氣回答問題。">
+                                <i class="fas fa-palette"></i>
+                                創意活潑
+                            </button>
+                            <button class="template-btn" data-persona="你是一位資深的社群媒體顧問，請用簡潔明瞭的語氣提供建議。">
+                                <i class="fas fa-user-tie"></i>
+                                顧問專家
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 連線狀態 -->
+                    <div class="setting-group">
+                        <div class="connection-status">
+                            <div class="status-indicator">
+                                <span id="connection-dot" class="status-dot offline"></span>
+                                <span id="connection-text">離線</span>
+                            </div>
+                            <div id="api-info" class="api-info">
+                                <small>API 狀態：等待連線</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 聊天區域 -->
+            <section class="chat-section">
+                <div class="chat-container">
+                    <!-- 聊天歷史 -->
+                    <div id="chat-history" class="chat-history">
+                        <div class="welcome-message">
+                            <div class="welcome-icon">
+                                <i class="fas fa-robot"></i>
+                            </div>
+                            <h2>歡迎使用 Social Media AI</h2>
+                            <p>我是您的智慧社群媒體助手，可以協助您：</p>
+                            <ul>
+                                <li><i class="fas fa-edit"></i> 撰寫吸引人的社群貼文</li>
+                                <li><i class="fas fa-hashtag"></i> 生成相關的標籤建議</li>
+                                <li><i class="fas fa-chart-line"></i> 分析內容策略</li>
+                                <li><i class="fas fa-lightbulb"></i> 提供創意靈感</li>
+                            </ul>
+                            <p>請在下方輸入您的問題開始對話！</p>
+                        </div>
+                    </div>
+
+                    <!-- 輸入區域 -->
+                    <div class="chat-input-container">
+                        <div class="chat-input-wrapper">
+                            <textarea 
+                                id="message-input" 
+                                class="chat-input" 
+                                placeholder="輸入您的訊息..." 
+                                rows="1"
+                            ></textarea>
+                            <button id="send-btn" class="send-btn" disabled>
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <div class="input-actions">
+                            <button id="voice-input" class="btn-secondary" title="語音輸入">
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                            <button id="attach-file" class="btn-secondary" title="附加檔案">
+                                <i class="fas fa-paperclip"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 設定模態框 -->
+        <div id="settings-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>進階設定</h3>
+                    <button id="close-settings" class="btn-icon">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="setting-group">
+                        <label for="api-endpoint">API 端點</label>
+                        <input type="text" id="api-endpoint" class="form-input" value="/api" readonly>
+                    </div>
+                    <div class="setting-group">
+                        <label for="max-tokens">最大回應長度</label>
+                        <input type="number" id="max-tokens" class="form-input" value="2048" min="100" max="8192">
+                    </div>
+                    <div class="setting-group">
+                        <label for="temperature">創意程度</label>
+                        <input type="range" id="temperature" class="form-range" min="0" max="1" step="0.1" value="0.7">
+                        <span id="temperature-value">0.7</span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="save-settings" class="btn-primary">儲存設定</button>
+                    <button id="reset-settings" class="btn-secondary">重設為預設值</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 錯誤提示 -->
+        <div id="error-toast" class="toast error-toast">
+            <div class="toast-content">
+                <i class="fas fa-exclamation-circle"></i>
+                <span id="error-message"></span>
+            </div>
+            <button id="close-error" class="toast-close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- 成功提示 -->
+        <div id="success-toast" class="toast success-toast">
+            <div class="toast-content">
+                <i class="fas fa-check-circle"></i>
+                <span id="success-message"></span>
+            </div>
+            <button id="close-success" class="toast-close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript 模組 -->
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/chat.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

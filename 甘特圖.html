@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>極限編程 Iteration 規劃 Gantt Chart</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            font-weight: 700;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .gantt-container {
+            overflow-x: auto;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            background: white;
+        }
+        
+        .gantt-chart {
+            min-width: 1000px;
+            background: white;
+        }
+        
+        .gantt-header {
+            display: grid;
+            grid-template-columns: 300px repeat(9, 1fr);
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            font-weight: bold;
+            padding: 15px 0;
+            border-radius: 15px 15px 0 0;
+        }
+        
+        .gantt-header div {
+            padding: 10px;
+            text-align: center;
+            border-right: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .gantt-header div:last-child {
+            border-right: none;
+        }
+        
+        .gantt-row {
+            display: grid;
+            grid-template-columns: 300px repeat(9, 1fr);
+            border-bottom: 1px solid #e0e0e0;
+            transition: background-color 0.3s ease;
+        }
+        
+        .gantt-row:hover {
+            background-color: #f8f9ff;
+        }
+        
+        .task-label {
+            padding: 15px;
+            background: #f8f9fa;
+            border-right: 2px solid #e0e0e0;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            color: #2c3e50;
+        }
+        
+        .time-cell {
+            padding: 10px;
+            border-right: 1px solid #e0e0e0;
+            position: relative;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .time-cell:last-child {
+            border-right: none;
+        }
+        
+        .task-bar {
+            height: 25px;
+            border-radius: 12px;
+            position: relative;
+            margin: 7px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 11px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .task-bar:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .iteration-1 {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a6f);
+            box-shadow: 0 3px 10px rgba(238, 90, 111, 0.3);
+        }
+        
+        .iteration-2 {
+            background: linear-gradient(135deg, #4ecdc4, #44a08d);
+            box-shadow: 0 3px 10px rgba(78, 205, 196, 0.3);
+        }
+        
+        .iteration-3 {
+            background: linear-gradient(135deg, #45b7d1, #96c93d);
+            box-shadow: 0 3px 10px rgba(69, 183, 209, 0.3);
+        }
+        
+        .iteration-header {
+            background: linear-gradient(135deg, #2c3e50, #3498db);
+            color: white;
+            font-weight: bold;
+            font-size: 1.1em;
+            text-align: center;
+            padding: 15px;
+            margin: 5px 0;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 30px 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+        
+        .milestone {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 15px;
+            height: 15px;
+            background: #f39c12;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+        
+        .milestone:hover::after {
+            content: "里程碑";
+            position: absolute;
+            top: -35px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #2c3e50;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 20;
+        }
+        
+        .summary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .summary h3 {
+            margin: 0 0 15px 0;
+            font-size: 1.3em;
+        }
+        
+        .summary ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        
+        .summary li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 極限編程 Iteration 規劃 Gantt Chart</h1>
+        
+        <div class="gantt-container">
+            <div class="gantt-chart">
+                <div class="gantt-header">
+                    <div>任務項目</div>
+                    <div>第1週</div>
+                    <div>第2週</div>
+                    <div>第3週</div>
+                    <div>第4週</div>
+                    <div>第5週</div>
+                    <div>第6週</div>
+                    <div>第7週</div>
+                    <div>第8週</div>
+                    <div>第9週</div>
+                </div>
+                
+                <!-- Iteration 1 -->
+                <div class="gantt-row">
+                    <div class="task-label iteration-header">🌀 Iteration 1 - MVP 建立與內容生成核心</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">建立 Git + CI/CD 流程</div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 1</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">實作內容生成初始功能</div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 1-2</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 1-2</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">定義內容類型與管理流程</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 2</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">開發自動貼文發布功能</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 2-3</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 2-3</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">設計語氣風格控制參數</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 3</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">撰寫核心邏輯單元測試 (TDD)</div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 1-3</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 1-3</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-1">Week 1-3</div><div class="milestone"></div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <!-- Iteration 2 -->
+                <div class="gantt-row">
+                    <div class="task-label iteration-header">🌀 Iteration 2 - 初步互動 + 回覆機制</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">實作基本訊息回覆</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-2">Week 4</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">建立初版問答資料庫</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-2">Week 4-5</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-2">Week 4-5</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">整合關鍵字監測功能</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-2">Week 5</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">設計使用者回饋收集機制</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-2">Week 5-6</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-2">Week 5-6</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">優化內容生成品質</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-2">Week 6</div><div class="milestone"></div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <!-- Iteration 3 -->
+                <div class="gantt-row">
+                    <div class="task-label iteration-header">🌀 Iteration 3 - 多媒體與互動強化</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">支援圖片/影片貼文</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-3">Week 7</div></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">加入互動功能 (投票、問卷)</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-3">Week 7-8</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-3">Week 7-8</div></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">優化語氣風格細節</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-3">Week 8</div></div>
+                    <div class="time-cell"></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">提升回覆對話自然度</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-3">Week 8-9</div></div>
+                    <div class="time-cell"><div class="task-bar iteration-3">Week 8-9</div></div>
+                </div>
+                
+                <div class="gantt-row">
+                    <div class="task-label">撰寫互動模組測試</div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"></div>
+                    <div class="time-cell"><div class="task-bar iteration-3">Week 9</div><div class="milestone"></div></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color iteration-1"></div>
+                <span>Iteration 1 - MVP 核心</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color iteration-2"></div>
+                <span>Iteration 2 - 互動機制</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color iteration-3"></div>
+                <span>Iteration 3 - 多媒體強化</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #f39c12;"></div>
+                <span>重要里程碑</span>
+            </div>
+        </div>
+        
+        <div class="summary">
+            <h3>📊 專案執行摘要</h3>
+            <ul>
+                <li><strong>總時程：</strong>9 週 (約 2.25 個月)</li>
+                <li><strong>Iteration 1 (第 1-3 週)：</strong>建立 MVP，實現基本內容生成與發布功能</li>
+                <li><strong>Iteration 2 (第 4-6 週)：</strong>加入互動回覆機制，收集使用者回饋</li>
+                <li><strong>Iteration 3 (第 7-9 週)：</strong>多媒體支援與互動功能強化</li>
+                <li><strong>XP 特色：</strong>測試驅動開發 (TDD)、小步快跑、持續整合、客戶參與</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

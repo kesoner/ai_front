@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gemini API 雙欄記憶管理測試網</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 0; margin: 0;
+      background: #f8f9fa;
+      height: 100vh;
+    }
+    #main {
+      display: flex;
+      height: 100vh;
+    }
+    #chatPanel {
+      flex: 3;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #e0e0e0;
+      padding: 2rem 1.2rem 1rem 2.2rem;
+      min-width:380px;
+      overflow: hidden;
+    }
+    #settingsPanel {
+      flex: 1.1;
+      background: #f4f6fb;
+      padding: 2rem 1.5rem 1rem 1.5rem;
+      min-width:330px;
+      box-sizing: border-box;
+    }
+    #chatHistory {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 280px;
+      margin-bottom: 1.1em;
+    }
+    #chatHistory > div { margin-top: 1.2em; word-break:break-all;}
+    .author { font-weight: bold; margin-right: 0.3em; }
+    .bot { color: #2c7be5; }
+    .user { color: #4a4a4a; }
+    .error { color: #e43d3d; margin-top: 0.9em;}
+    #usedApiKey { color: #888; font-size: 0.92em; margin-top: 0.5em;}
+    .inputs { display: flex; gap: 0.6em; }
+    #messageInput { flex: 1; }
+    #model { width: 11em; }
+    label { font-size: 1em; }
+    textarea { width: 100%; font-size:1em; }
+    input,select,textarea,button { font-family: inherit;}
+    @media (max-width:850px) {
+      #main { flex-direction:column;}
+      #settingsPanel {border-top:1px solid #e0e0e0;}
+    }
+  </style>
+</head>
+<body>
+  <div id="main">
+    <!-- 聊天區 -->
+    <div id="chatPanel">
+      <h2 style="margin-top:0;margin-bottom:1.3em;">Gemini API 對話</h2>
+      <div id="chatHistory"></div>
+      <div class="inputs">
+        <input type="text" id="messageInput" placeholder="輸入訊息…" autocomplete="off" />
+        <button onclick="sendMessage()">發送</button>
+      </div>
+      <div id="usedApiKey"></div>
+      <div id="errorMsg" class="error"></div>
+    </div>
+    <!-- 記憶/風格設定區 -->
+    <div id="settingsPanel">
+      <h3>語氣/風格與參數設定</h3>
+      <label for="persona"><b>語氣/風格 (Prompt)：</b></label>
+      <textarea id="persona" rows="3" placeholder="請輸入你希望的語氣、角色、人設、行為規則…"></textarea>
+      <label for="model" style="display:block;margin-top:1.1em;"><b>模型：</b></label>
+      <select id="model">
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+        <option value="gemini-2.0-flash-001">Gemini 2.0 Flash-001</option>
+        <option value="gemini-2.0-flash-lite-001">Gemini 2.0 Flash-Lite-001</option>
+      </select>
+      <div style="margin-top:1.25em;">
+        <span style="font-weight:bold;">API 分流：</span>
+        <span style="font-size:0.96em;">多金鑰自動分配</span>
+      </div>
+      <div style="font-size:0.98em;color:#888;margin-top:0.7em;line-height:1.6;">
+        本欄位為開發測試用途，<br>
+        正式部署建議後端控管記憶與Prompt。
+      </div>
+    </div>
+  </div>
+  <script>
+    // 1.  api key（請以你自己的 key 填入）
+    const apiKeys = [
+      
+      
+      // ...
+    ];
+    let keyIndex = 0; // 用於分流
+    // 2. 對話紀錄（不含風格）
+    let conversationHistory = [];
+    // 3. 每次組合完整上下文: 風格/語氣指令 + history
+    function getCurrentPromptThread() {
+      const persona = document.getElementById('persona').value.trim();
+      const thread = [];
+      if (persona) {
+        thread.push({ role: "user", parts: [{ text: persona }] });
+      }
+      // 每次都把整個對話紀錄串接上去
+      return thread.concat(conversationHistory);
+    }
+    function getNextApiKey() {
+      // 輪詢金鑰
+      const key = apiKeys[keyIndex];
+      keyIndex = (keyIndex + 1) % apiKeys.length;
+      return key;
+}
+    function maskKey(key) {
+      if (!key || key.length < 7) return "[Key Hidden]";
+      return key.slice(0,4) + "***" + key.slice(-3);
+    }
+    function renderMessage(who, msg) {
+      const div = document.createElement('div');
+      div.innerHTML =
+         `<span class="author ${who === 'Bot' ? 'bot' : 'user'}">${who}:</span>` +
+         `<span>${msg.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</span>`;
+      document.getElementById('chatHistory').appendChild(div);
+      document.getElementById('chatHistory').scrollTop = 99999;
+    }
+    function showError(msg) {
+      document.getElementById('errorMsg').textContent = msg;
+    }
+    function showApiKey(id) {
+      document.getElementById('usedApiKey').textContent =
+        id ? "此次回覆使用的 API Key: " + maskKey(id) : '';
+    }
+
+    async function sendMessage() {
+      showError(""); showApiKey("");
+      const input = document.getElementById("messageInput");
+      const modelId = document.getElementById("model").value;
+      const persona = document.getElementById('persona').value.trim();
+      const message = input.value.trim();
+      if (!message) { showError('請輸入訊息'); return; }
+      // 用戶訊息存進對話紀錄（不含風格）
+      conversationHistory.push({ role: "user", parts: [{ text: message }] });
+      renderMessage('You', message);
+      input.value = '';
+      renderMessage('Bot', '...思考中...');
+      // 取得本次用的 api key
+      const apiKeyUsed = getNextApiKey();
+      showApiKey(apiKeyUsed);
+      try {
+        // 組出完整 thread
+        const thread = getCurrentPromptThread();
+        const endpoint =
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKeyUsed)}`;
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: thread })
+        });
+        const data = await res.json();
+
+        // 錯誤處理顯示
+        if (!res.ok || data.error) {
+          let errMsg = "API 請求失敗。";
+          if (data.error) {
+            errMsg += ` [${data.error.code}] ${data.error.message}`;
+            if (data.error.status) errMsg += ` (狀態: ${data.error.status})`;
+          } else {
+            errMsg += ` HTTP 狀態碼: ${res.status}`;
+          }
+          document.querySelectorAll('.bot').forEach(el => {
+            if (el.parentElement.textContent.endsWith('...思考中...')) el.parentElement.remove();
+          });
+          renderMessage('Bot', '發生錯誤，請參考下方錯誤說明。');
+          showError(errMsg);
+          // 回復成功也顯示當前key
+          showApiKey(apiKeyUsed);
+          return;
+        }
+
+        let botMsg = '';
+        try {
+          botMsg = data.candidates[0].content.parts[0].text;
+        } catch { botMsg = '[無法取得回應]'; }
+        document.querySelectorAll('.bot').forEach(el => {
+          if (el.parentElement.textContent.endsWith('...思考中...')) el.parentElement.remove();
+        });
+        renderMessage('Bot', botMsg);
+        // AI回覆也存進歷史（不含風格提示）
+        conversationHistory.push({ role: "model", parts: [{ text: botMsg }] });
+        showApiKey(apiKeyUsed);
+      } catch (error) {
+        document.querySelectorAll('.bot').forEach(el => {
+          if (el.parentElement.textContent.endsWith('...思考中...')) el.parentElement.remove();
+        });
+        renderMessage('Bot', '發生錯誤，請參考下方錯誤說明。');
+        showError('發生例外錯誤：' + (error.message || error));
+        showApiKey(apiKeyUsed);
+      }
+    }
+    document.getElementById("messageInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") sendMessage();
+    });
+    document.getElementById("model").addEventListener("change", () => {
+      conversationHistory = [];
+      document.getElementById("chatHistory").innerHTML = '';
+      showError('');
+      document.getElementById("messageInput").value = '';
+      showApiKey('');
+    });
+    document.getElementById("persona").addEventListener("change", () => {
+      // 只更動persona時，若需即時反映，建議重新開始對話
+      // 這邊不清空紀錄（如需則另加按鈕）
+    });
+  </script>
+</body>
+</html>

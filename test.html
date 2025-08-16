@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Media AI - 測試頁面</title>
+    <link rel="stylesheet" href="frontend/css/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 測試模式樣式 */
+        .test-banner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(90deg, #f59e0b, #d97706);
+            color: white;
+            text-align: center;
+            padding: 0.5rem;
+            font-weight: 600;
+            z-index: 10000;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .app-container {
+            margin-top: 40px; /* 為測試橫幅留出空間 */
+        }
+        
+        .test-controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 1rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 1000;
+            min-width: 200px;
+        }
+        
+        .test-controls h4 {
+            margin: 0 0 0.5rem 0;
+            color: #1e293b;
+            font-size: 0.875rem;
+        }
+        
+        .test-controls label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            cursor: pointer;
+        }
+        
+        .test-controls input[type="checkbox"] {
+            margin: 0;
+        }
+        
+        .test-controls button {
+            width: 100%;
+            padding: 0.5rem;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.875rem;
+            cursor: pointer;
+            margin-top: 0.5rem;
+        }
+        
+        .test-controls button:hover {
+            background: #1d4ed8;
+        }
+        
+        .debug-info {
+            position: fixed;
+            top: 50px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            max-width: 300px;
+            z-index: 999;
+            display: none;
+        }
+        
+        .debug-info.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- 測試模式橫幅 -->
+    <div class="test-banner">
+        <i class="fas fa-flask"></i>
+        測試模式 - Social Media AI 前端功能測試
+    </div>
+
+    <!-- 除錯資訊 -->
+    <div id="debug-info" class="debug-info">
+        <div>狀態: <span id="debug-status">初始化中...</span></div>
+        <div>API 模式: <span id="debug-api-mode">-</span></div>
+        <div>連線狀態: <span id="debug-connection">-</span></div>
+        <div>最後請求: <span id="debug-last-request">-</span></div>
+    </div>
+
+    <!-- 測試控制面板 -->
+    <div class="test-controls">
+        <h4><i class="fas fa-cog"></i> 測試控制</h4>
+        
+        <label>
+            <input type="checkbox" id="mock-mode" checked>
+            使用模擬回應
+        </label>
+        
+        <label>
+            <input type="checkbox" id="debug-mode">
+            顯示除錯資訊
+        </label>
+        
+        <label>
+            <input type="checkbox" id="auto-test">
+            自動測試模式
+        </label>
+        
+        <button id="run-tests">執行功能測試</button>
+        <button id="clear-storage">清除本地資料</button>
+        <button id="export-logs">匯出測試日誌</button>
+    </div>
+
+    <!-- 載入畫面 -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>載入中...</p>
+        </div>
+    </div>
+
+    <!-- 主要容器 -->
+    <div id="app" class="app-container">
+        <!-- 頂部導航 -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-robot"></i>
+                    <h1>Social Media AI</h1>
+                    <span style="font-size: 0.75rem; color: #f59e0b; margin-left: 0.5rem;">[測試版]</span>
+                </div>
+                <div class="header-actions">
+                    <button id="theme-toggle" class="btn-icon" title="切換主題">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                    <button id="settings-btn" class="btn-icon" title="設定">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <button id="clear-chat" class="btn-icon" title="清除對話">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要內容區域 -->
+        <main class="main-content">
+            <!-- 側邊欄 -->
+            <aside id="sidebar" class="sidebar">
+                <div class="sidebar-header">
+                    <h3>對話設定</h3>
+                    <button id="sidebar-toggle" class="btn-icon">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                </div>
+                
+                <div class="sidebar-content">
+                    <!-- 模型選擇 -->
+                    <div class="setting-group">
+                        <label for="model-select">AI 模型</label>
+                        <select id="model-select" class="form-select">
+                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                            <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash</option>
+                            <option value="gemini-2.0-flash-001">Gemini 2.0 Flash-001</option>
+                            <option value="gemini-2.0-flash-lite-001">Gemini 2.0 Flash-Lite-001</option>
+                        </select>
+                    </div>
+
+                    <!-- 語氣設定 -->
+                    <div class="setting-group">
+                        <label for="persona-input">語氣風格</label>
+                        <textarea 
+                            id="persona-input" 
+                            class="form-textarea" 
+                            rows="4" 
+                            placeholder="請描述您希望 AI 的語氣、風格或角色設定..."
+                        ></textarea>
+                    </div>
+
+                    <!-- 預設語氣模板 -->
+                    <div class="setting-group">
+                        <label>快速語氣模板</label>
+                        <div class="persona-templates">
+                            <button class="template-btn" data-persona="你是一位專業的社群媒體行銷專家，請用友善且專業的語氣回答問題。">
+                                <i class="fas fa-briefcase"></i>
+                                專業行銷
+                            </button>
+                            <button class="template-btn" data-persona="你是一位創意十足的內容創作者，請用活潑有趣的語氣回答問題。">
+                                <i class="fas fa-palette"></i>
+                                創意活潑
+                            </button>
+                            <button class="template-btn" data-persona="你是一位資深的社群媒體顧問，請用簡潔明瞭的語氣提供建議。">
+                                <i class="fas fa-user-tie"></i>
+                                顧問專家
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 連線狀態 -->
+                    <div class="setting-group">
+                        <div class="connection-status">
+                            <div class="status-indicator">
+                                <span id="connection-dot" class="status-dot offline"></span>
+                                <span id="connection-text">測試模式</span>
+                            </div>
+                            <div id="api-info" class="api-info">
+                                <small>使用模擬 API 回應</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 聊天區域 -->
+            <section class="chat-section">
+                <div class="chat-container">
+                    <!-- 聊天歷史 -->
+                    <div id="chat-history" class="chat-history">
+                        <div class="welcome-message">
+                            <div class="welcome-icon">
+                                <i class="fas fa-robot"></i>
+                            </div>
+                            <h2>歡迎使用 Social Media AI</h2>
+                            <p>目前處於<strong>測試模式</strong>，我是您的智慧社群媒體助手，可以協助您：</p>
+                            <ul>
+                                <li><i class="fas fa-edit"></i> 撰寫吸引人的社群貼文</li>
+                                <li><i class="fas fa-hashtag"></i> 生成相關的標籤建議</li>
+                                <li><i class="fas fa-chart-line"></i> 分析內容策略</li>
+                                <li><i class="fas fa-lightbulb"></i> 提供創意靈感</li>
+                            </ul>
+                            <p>請在下方輸入您的問題開始對話！</p>
+                            <div style="margin-top: 1rem; padding: 1rem; background: #fef3c7; border-radius: 0.5rem; border: 1px solid #f59e0b;">
+                                <p style="margin: 0; font-size: 0.875rem; color: #92400e;">
+                                    <i class="fas fa-info-circle"></i>
+                                    <strong>測試提示：</strong>目前使用模擬回應，您可以在右下角的控制面板中調整測試設定。
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 輸入區域 -->
+                    <div class="chat-input-container">
+                        <div class="chat-input-wrapper">
+                            <textarea 
+                                id="message-input" 
+                                class="chat-input" 
+                                placeholder="輸入您的訊息..." 
+                                rows="1"
+                            ></textarea>
+                            <button id="send-btn" class="send-btn" disabled>
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <div class="input-actions">
+                            <button id="voice-input" class="btn-secondary" title="語音輸入（開發中）" disabled>
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                            <button id="attach-file" class="btn-secondary" title="附加檔案（開發中）" disabled>
+                                <i class="fas fa-paperclip"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 設定模態框 -->
+        <div id="settings-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>進階設定</h3>
+                    <button id="close-settings" class="btn-icon">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="setting-group">
+                        <label for="api-endpoint">API 端點</label>
+                        <input type="text" id="api-endpoint" class="form-input" value="http://localhost:5678/webhook/aced8c27-9223-416a-b2f5-439eaa16f11a" readonly>
+                        <small style="color: #64748b;">您的 n8n webhook 端點</small>
+                    </div>
+                    <div class="setting-group">
+                        <label for="max-tokens">最大回應長度</label>
+                        <input type="number" id="max-tokens" class="form-input" value="2048" min="100" max="8192">
+                    </div>
+                    <div class="setting-group">
+                        <label for="temperature">創意程度</label>
+                        <input type="range" id="temperature" class="form-range" min="0" max="1" step="0.1" value="0.7">
+                        <span id="temperature-value">0.7</span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="save-settings" class="btn-primary">儲存設定</button>
+                    <button id="reset-settings" class="btn-secondary">重設為預設值</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 錯誤提示 -->
+        <div id="error-toast" class="toast error-toast">
+            <div class="toast-content">
+                <i class="fas fa-exclamation-circle"></i>
+                <span id="error-message"></span>
+            </div>
+            <button id="close-error" class="toast-close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- 成功提示 -->
+        <div id="success-toast" class="toast success-toast">
+            <div class="toast-content">
+                <i class="fas fa-check-circle"></i>
+                <span id="success-message"></span>
+            </div>
+            <button id="close-success" class="toast-close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript 模組 -->
+    <script src="frontend/js/config.js"></script>
+    <script src="frontend/js/api.js"></script>
+    <script src="frontend/js/ui.js"></script>
+    <script src="frontend/js/chat.js"></script>
+    <script src="frontend/js/app.js"></script>
+    
+    <!-- 測試腳本 -->
+    <script>
+        // 測試控制邏輯
+        document.addEventListener('DOMContentLoaded', function() {
+            const mockModeCheckbox = document.getElementById('mock-mode');
+            const debugModeCheckbox = document.getElementById('debug-mode');
+            const autoTestCheckbox = document.getElementById('auto-test');
+            const runTestsBtn = document.getElementById('run-tests');
+            const clearStorageBtn = document.getElementById('clear-storage');
+            const exportLogsBtn = document.getElementById('export-logs');
+            const debugInfo = document.getElementById('debug-info');
+
+            // 初始化測試模式
+            CONFIG.API.MOCK_RESPONSES = mockModeCheckbox.checked;
+            
+            // 更新除錯資訊
+            function updateDebugInfo() {
+                if (debugModeCheckbox.checked) {
+                    document.getElementById('debug-status').textContent = app.initialized ? '已初始化' : '初始化中';
+                    document.getElementById('debug-api-mode').textContent = CONFIG.API.MOCK_RESPONSES ? '模擬模式' : '實際 API';
+                    document.getElementById('debug-connection').textContent = connectionManager.getStatus().isOnline ? '線上' : '離線';
+                    debugInfo.classList.add('show');
+                } else {
+                    debugInfo.classList.remove('show');
+                }
+            }
+
+            // 事件監聽器
+            mockModeCheckbox.addEventListener('change', function() {
+                CONFIG.API.MOCK_RESPONSES = this.checked;
+                updateDebugInfo();
+                uiManager.showToast('success', `已切換到${this.checked ? '模擬' : '實際'}模式`);
+            });
+
+            debugModeCheckbox.addEventListener('change', updateDebugInfo);
+
+            runTestsBtn.addEventListener('click', function() {
+                runFunctionalTests();
+            });
+
+            clearStorageBtn.addEventListener('click', function() {
+                localStorage.clear();
+                sessionStorage.clear();
+                uiManager.showToast('success', '本地資料已清除');
+                setTimeout(() => location.reload(), 1000);
+            });
+
+            exportLogsBtn.addEventListener('click', function() {
+                exportTestLogs();
+            });
+
+            // 定期更新除錯資訊
+            setInterval(updateDebugInfo, 1000);
+            
+            // 初始更新
+            setTimeout(updateDebugInfo, 500);
+        });
+
+        // 功能測試
+        async function runFunctionalTests() {
+            const tests = [
+                { name: '主題切換', test: () => uiManager.toggleTheme() },
+                { name: '側邊欄切換', test: () => uiManager.toggleSidebar() },
+                { name: '語氣模板套用', test: () => document.querySelector('.template-btn').click() },
+                { name: '模擬聊天', test: () => simulateChat() }
+            ];
+
+            uiManager.showToast('success', '開始執行功能測試...');
+            
+            for (const test of tests) {
+                try {
+                    await test.test();
+                    console.log(`✅ ${test.name} 測試通過`);
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                } catch (error) {
+                    console.error(`❌ ${test.name} 測試失敗:`, error);
+                }
+            }
+            
+            uiManager.showToast('success', '功能測試完成，請查看控制台');
+        }
+
+        // 模擬聊天測試
+        async function simulateChat() {
+            const input = document.getElementById('message-input');
+            const testMessages = ['你好', '請幫我寫一篇社群貼文', '謝謝'];
+            
+            for (const message of testMessages) {
+                input.value = message;
+                uiManager.handleInputChange();
+                await chatManager.sendMessage();
+                await new Promise(resolve => setTimeout(resolve, 2000));
+            }
+        }
+
+        // 匯出測試日誌
+        function exportTestLogs() {
+            const logs = {
+                timestamp: new Date().toISOString(),
+                config: CONFIG,
+                localStorage: { ...localStorage },
+                userAgent: navigator.userAgent,
+                appStatus: app.getStatus()
+            };
+
+            const blob = new Blob([JSON.stringify(logs, null, 2)], {
+                type: 'application/json'
+            });
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `test-logs-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            uiManager.showToast('success', '測試日誌已匯出');
+        }
+    </script>
+</body>
+</html>

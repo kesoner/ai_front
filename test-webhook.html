@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>n8n Webhook 測試工具</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+            background: #f8f9fa;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #1e293b;
+            margin-bottom: 0.5rem;
+        }
+        
+        .webhook-url {
+            background: #f1f5f9;
+            padding: 1rem;
+            border-radius: 8px;
+            font-family: monospace;
+            word-break: break-all;
+            margin: 1rem 0;
+            border-left: 4px solid #3b82f6;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #374151;
+        }
+        
+        input, textarea, select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-family: inherit;
+        }
+        
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        button:hover {
+            background: #2563eb;
+        }
+        
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        
+        .result {
+            margin-top: 2rem;
+            padding: 1rem;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 0.875rem;
+        }
+        
+        .result.success {
+            background: #dcfce7;
+            border: 1px solid #16a34a;
+            color: #166534;
+        }
+        
+        .result.error {
+            background: #fef2f2;
+            border: 1px solid #dc2626;
+            color: #991b1b;
+        }
+        
+        .result.loading {
+            background: #fef3c7;
+            border: 1px solid #d97706;
+            color: #92400e;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 0.5rem;
+        }
+        
+        .status-indicator.success { background: #16a34a; }
+        .status-indicator.error { background: #dc2626; }
+        .status-indicator.loading { background: #d97706; }
+        
+        .quick-tests {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 1rem 0;
+        }
+        
+        .quick-test-btn {
+            padding: 0.5rem 1rem;
+            background: #f3f4f6;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        
+        .quick-test-btn:hover {
+            background: #e5e7eb;
+            border-color: #9ca3af;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔗 n8n Webhook 測試工具</h1>
+        <p>測試您的 n8n webhook 是否正常工作</p>
+        
+        <div class="webhook-url">
+            <strong>您的 Webhook URL:</strong><br>
+            http://localhost:5678/webhook/aced8c27-9223-416a-b2f5-439eaa16f11a
+        </div>
+        
+        <div class="form-group">
+            <label for="webhook-url">Webhook URL</label>
+            <input type="text" id="webhook-url" value="http://localhost:5678/webhook/aced8c27-9223-416a-b2f5-439eaa16f11a">
+        </div>
+        
+        <div class="form-group">
+            <label for="http-method">HTTP 方法</label>
+            <select id="http-method">
+                <option value="POST">POST</option>
+                <option value="GET">GET</option>
+                <option value="PUT">PUT</option>
+                <option value="DELETE">DELETE</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="request-body">請求內容 (JSON)</label>
+            <textarea id="request-body" placeholder='{"message": "你好，請測試一下連線"}'>{
+  "message": "你好，這是一個測試訊息",
+  "model": "gemini-2.5-flash",
+  "persona": "你是一位友善的 AI 助手",
+  "settings": {
+    "maxTokens": 1000,
+    "temperature": 0.7
+  }
+}</textarea>
+        </div>
+        
+        <div class="quick-tests">
+            <div class="quick-test-btn" onclick="loadQuickTest('simple')">
+                簡單測試
+            </div>
+            <div class="quick-test-btn" onclick="loadQuickTest('persona')">
+                語氣測試
+            </div>
+            <div class="quick-test-btn" onclick="loadQuickTest('social-media')">
+                社群媒體測試
+            </div>
+            <div class="quick-test-btn" onclick="loadQuickTest('empty')">
+                空請求測試
+            </div>
+        </div>
+        
+        <button onclick="testWebhook()" id="test-btn">
+            🚀 測試 Webhook
+        </button>
+        
+        <div id="result" class="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const quickTests = {
+            simple: {
+                message: "你好，請回應一個簡單的測試訊息"
+            },
+            persona: {
+                message: "請幫我寫一篇關於咖啡的社群貼文",
+                persona: "你是一位專業的社群媒體行銷專家，請用友善且專業的語氣回答問題。",
+                model: "gemini-2.5-flash"
+            },
+            'social-media': {
+                message: "請為一家新開的咖啡店寫一篇 Instagram 貼文，要包含相關的 hashtag",
+                persona: "你是一位創意十足的內容創作者，善於撰寫吸引人的社群媒體內容。",
+                model: "gemini-2.5-flash",
+                settings: {
+                    maxTokens: 2048,
+                    temperature: 0.8
+                }
+            },
+            empty: {}
+        };
+
+        function loadQuickTest(testType) {
+            const testData = quickTests[testType];
+            document.getElementById('request-body').value = JSON.stringify(testData, null, 2);
+        }
+
+        async function testWebhook() {
+            const url = document.getElementById('webhook-url').value.trim();
+            const method = document.getElementById('http-method').value;
+            const bodyText = document.getElementById('request-body').value.trim();
+            const resultDiv = document.getElementById('result');
+            const testBtn = document.getElementById('test-btn');
+            
+            if (!url) {
+                showResult('error', '請輸入 Webhook URL');
+                return;
+            }
+            
+            // 顯示載入狀態
+            testBtn.disabled = true;
+            testBtn.textContent = '測試中...';
+            showResult('loading', '正在發送請求...');
+            
+            try {
+                const options = {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                };
+                
+                if (method !== 'GET' && bodyText) {
+                    try {
+                        JSON.parse(bodyText); // 驗證 JSON 格式
+                        options.body = bodyText;
+                    } catch (e) {
+                        throw new Error('請求內容不是有效的 JSON 格式');
+                    }
+                }
+                
+                const startTime = Date.now();
+                const response = await fetch(url, options);
+                const endTime = Date.now();
+                const responseTime = endTime - startTime;
+                
+                let responseText;
+                const contentType = response.headers.get('content-type');
+                
+                if (contentType && contentType.includes('application/json')) {
+                    const responseData = await response.json();
+                    responseText = JSON.stringify(responseData, null, 2);
+                } else {
+                    responseText = await response.text();
+                }
+                
+                const resultText = `✅ 請求成功！
+
+狀態碼: ${response.status} ${response.statusText}
+回應時間: ${responseTime}ms
+內容類型: ${contentType || 'unknown'}
+
+回應內容:
+${responseText}`;
+                
+                showResult(response.ok ? 'success' : 'error', resultText);
+                
+            } catch (error) {
+                const errorText = `❌ 請求失敗！
+
+錯誤訊息: ${error.message}
+
+可能的原因:
+1. n8n 服務未啟動 (請確認 http://localhost:5678 可以訪問)
+2. Webhook URL 不正確
+3. 網路連線問題
+4. CORS 設定問題
+
+解決建議:
+1. 確認 n8n 正在運行: 在瀏覽器中訪問 http://localhost:5678
+2. 檢查 webhook 設定是否正確
+3. 確認工作流程已啟用`;
+                
+                showResult('error', errorText);
+            } finally {
+                testBtn.disabled = false;
+                testBtn.textContent = '🚀 測試 Webhook';
+            }
+        }
+        
+        function showResult(type, message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = `result ${type}`;
+            resultDiv.textContent = message;
+            resultDiv.style.display = 'block';
+            
+            // 滾動到結果區域
+            resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        // 頁面載入時執行簡單的連線測試
+        window.addEventListener('load', async () => {
+            try {
+                const response = await fetch('http://localhost:5678', { method: 'HEAD' });
+                const statusDiv = document.createElement('div');
+                statusDiv.innerHTML = `
+                    <p style="margin-top: 1rem; padding: 0.75rem; background: #dcfce7; border-radius: 6px; border: 1px solid #16a34a;">
+                        <span class="status-indicator success"></span>
+                        n8n 服務運行正常 (http://localhost:5678)
+                    </p>
+                `;
+                document.querySelector('.container').insertBefore(statusDiv, document.querySelector('.form-group'));
+            } catch (error) {
+                const statusDiv = document.createElement('div');
+                statusDiv.innerHTML = `
+                    <p style="margin-top: 1rem; padding: 0.75rem; background: #fef2f2; border-radius: 6px; border: 1px solid #dc2626;">
+                        <span class="status-indicator error"></span>
+                        無法連接到 n8n 服務 (http://localhost:5678)
+                        <br><small>請確認 n8n 已啟動並運行在端口 5678</small>
+                    </p>
+                `;
+                document.querySelector('.container').insertBefore(statusDiv, document.querySelector('.form-group'));
+            }
+        });
+    </script>
+</body>
+</html>

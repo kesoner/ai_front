@@ -1,0 +1,221 @@
+{
+  "name": "Social Media AI Chat",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "aced8c27-9223-416a-b2f5-439eaa16f11a",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "Chat Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "aced8c27-9223-416a-b2f5-439eaa16f11a"
+    },
+    {
+      "parameters": {
+        "functionCode": "// 解析請求資料\nconst requestData = $json.body;\n\n// 驗證必要欄位\nif (!requestData.message) {\n  return [{\n    success: false,\n    error: {\n      code: 'MISSING_MESSAGE',\n      message: '缺少訊息內容'\n    },\n    timestamp: Date.now()\n  }];\n}\n\n// 檢查訊息長度\nif (requestData.message.length > 4000) {\n  return [{\n    success: false,\n    error: {\n      code: 'MESSAGE_TOO_LONG',\n      message: '訊息長度不能超過 4000 字元'\n    },\n    timestamp: Date.now()\n  }];\n}\n\n// 準備 Gemini API 請求\nconst geminiRequest = {\n  contents: [],\n  generationConfig: {\n    maxOutputTokens: Math.min(requestData.settings?.maxTokens || 2048, 8192),\n    temperature: Math.max(0, Math.min(1, requestData.settings?.temperature || 0.7))\n  }\n};\n\n// 添加語氣設定\nif (requestData.persona && requestData.persona.trim()) {\n  geminiRequest.contents.push({\n    role: 'user',\n    parts: [{ text: requestData.persona.trim() }]\n  });\n}\n\n// 添加對話歷史（最多保留 20 輪）\nif (requestData.history && Array.isArray(requestData.history)) {\n  const recentHistory = requestData.history.slice(-20);\n  geminiRequest.contents.push(...recentHistory);\n}\n\n// 添加當前訊息\ngeminiRequest.contents.push({\n  role: 'user',\n  parts: [{ text: requestData.message.trim() }]\n});\n\nreturn [{\n  geminiRequest,\n  originalRequest: requestData,\n  requestId: `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`\n}];"
+      },
+      "id": "request-processor",
+      "name": "Process Request",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $json.originalRequest.model || \"gemini-2.5-flash\" }}:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": []
+        },
+        "jsonBody": "={{ JSON.stringify($json.geminiRequest) }}",
+        "options": {
+          "timeout": 30000,
+          "retry": {
+            "enabled": true,
+            "maxTries": 3
+          }
+        }
+      },
+      "id": "gemini-api",
+      "name": "Call Gemini API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [680, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gemini-api-key",
+          "name": "Gemini API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const geminiResponse = $json;\nconst originalRequest = $('Process Request').first().$json.originalRequest;\nconst requestId = $('Process Request').first().$json.requestId;\n\n// 檢查 Gemini API 回應\nif (!geminiResponse.candidates || geminiResponse.candidates.length === 0) {\n  return [{\n    success: false,\n    error: {\n      code: 'NO_RESPONSE',\n      message: 'AI 無法生成回應，請稍後再試'\n    },\n    timestamp: Date.now(),\n    requestId\n  }];\n}\n\n// 檢查是否被安全過濾器阻擋\nconst candidate = geminiResponse.candidates[0];\nif (candidate.finishReason === 'SAFETY') {\n  return [{\n    success: false,\n    error: {\n      code: 'CONTENT_FILTERED',\n      message: '內容被安全過濾器阻擋，請調整您的問題'\n    },\n    timestamp: Date.now(),\n    requestId\n  }];\n}\n\n// 檢查是否因為長度限制而停止\nif (candidate.finishReason === 'MAX_TOKENS') {\n  console.log('回應因達到最大長度而截斷');\n}\n\n// 提取 AI 回應\nlet aiMessage = '';\ntry {\n  aiMessage = candidate.content.parts[0].text || '抱歉，我無法生成回應。';\n} catch (error) {\n  console.error('解析 AI 回應失敗:', error);\n  return [{\n    success: false,\n    error: {\n      code: 'PARSE_ERROR',\n      message: '解析 AI 回應時發生錯誤'\n    },\n    timestamp: Date.now(),\n    requestId\n  }];\n}\n\n// 計算 token 使用量\nconst usage = {\n  promptTokens: geminiResponse.usageMetadata?.promptTokenCount || 0,\n  completionTokens: geminiResponse.usageMetadata?.candidatesTokenCount || 0,\n  totalTokens: geminiResponse.usageMetadata?.totalTokenCount || 0\n};\n\n// 記錄使用統計\nconsole.log(`Token 使用量 - 輸入: ${usage.promptTokens}, 輸出: ${usage.completionTokens}, 總計: ${usage.totalTokens}`);\n\nreturn [{\n  success: true,\n  message: aiMessage,\n  model: originalRequest.model || 'gemini-2.5-flash',\n  usage: usage,\n  timestamp: Date.now(),\n  requestId,\n  finishReason: candidate.finishReason\n}];"
+      },
+      "id": "response-processor",
+      "name": "Process Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, PUT, DELETE, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, Authorization, X-Request-ID"
+              }
+            ]
+          }
+        }
+      },
+      "id": "webhook-response",
+      "name": "Send Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// 錯誤處理\nconst error = $json.error || $json;\nconst requestId = $('Process Request').first()?.json?.requestId || `err_${Date.now()}`;\n\nlet errorResponse = {\n  success: false,\n  error: {\n    code: 'INTERNAL_ERROR',\n    message: '內部伺服器錯誤，請稍後再試'\n  },\n  timestamp: Date.now(),\n  requestId\n};\n\n// 根據錯誤類型設定回應\nif (error.message) {\n  const errorMsg = error.message.toLowerCase();\n  \n  if (errorMsg.includes('api key') || errorMsg.includes('unauthorized')) {\n    errorResponse.error = {\n      code: 'API_KEY_INVALID',\n      message: 'API Key 無效或已過期'\n    };\n  } else if (errorMsg.includes('quota') || errorMsg.includes('limit')) {\n    errorResponse.error = {\n      code: 'QUOTA_EXCEEDED',\n      message: 'API 配額已用完，請稍後再試'\n    };\n  } else if (errorMsg.includes('rate limit')) {\n    errorResponse.error = {\n      code: 'RATE_LIMIT_EXCEEDED',\n      message: '請求頻率過高，請稍後再試'\n    };\n  } else if (errorMsg.includes('timeout')) {\n    errorResponse.error = {\n      code: 'TIMEOUT_ERROR',\n      message: '請求逾時，請稍後再試'\n    };\n  } else if (errorMsg.includes('network') || errorMsg.includes('connection')) {\n    errorResponse.error = {\n      code: 'NETWORK_ERROR',\n      message: '網路連線問題，請檢查網路狀態'\n    };\n  }\n}\n\n// 記錄錯誤\nconsole.error('API 錯誤:', error);\n\nreturn [errorResponse];"
+      },
+      "id": "error-handler",
+      "name": "Handle Error",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 480]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "responseCode": 500,
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "error-response",
+      "name": "Send Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 480]
+    }
+  ],
+  "connections": {
+    "Chat Webhook": {
+      "main": [
+        [
+          {
+            "node": "Process Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Request": {
+      "main": [
+        [
+          {
+            "node": "Call Gemini API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Gemini API": {
+      "main": [
+        [
+          {
+            "node": "Process Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Response": {
+      "main": [
+        [
+          {
+            "node": "Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Error": {
+      "main": [
+        [
+          {
+            "node": "Send Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "id": "social-media-ai-chat",
+  "meta": {
+    "instanceId": "social-media-ai"
+  },
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "social-media-ai",
+      "name": "Social Media AI"
+    }
+  ]
+}
